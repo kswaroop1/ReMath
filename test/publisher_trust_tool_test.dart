@@ -59,49 +59,65 @@ void main() {
   test('competing processes cannot replace a key identity', () async {
     final directory = Directory.systemTemp.createTempSync('remath-race-');
     addTearDown(() => directory.deleteSync(recursive: true));
-    final path = '${directory.path}/existing.sqlite';
-    final initial = sqlite3.open(path);
-    try {
-      SqlitePublisherTrustStore(database: initial);
-    } finally {
-      initial.close();
-    }
-    final results = await Future.wait([
-      for (final hex in ['01', '02'])
-        Process.run('dart', [
-          'run',
-          'tool/publisher_trust.dart',
-          path,
-          'enroll',
-          'publisher.one',
-          'key.one',
-          hex * 32,
-          '--confirm',
-        ]),
+    // Build once so the race exercises SQLite, not concurrent temporary
+    // native-asset preparation by two `dart run` invocations.
+    final bundleOutput = '${directory.path}/cli';
+    final build = await Process.run('dart', [
+      'build',
+      'cli',
+      '--target=tool/publisher_trust.dart',
+      '--output=$bundleOutput',
     ]);
-    final statuses = results.map((result) => result.exitCode).toList();
-    final diagnostics = results
-        .map((result) => 'exit ${result.exitCode}: ${result.stderr}')
-        .join('\n');
-    expect(
-      statuses.where((status) => status == 0),
-      hasLength(1),
-      reason: diagnostics,
-    );
-    expect(
-      statuses.where((status) => status != 0).single,
-      anyOf(65, 74),
-      reason: diagnostics,
-    );
-    final winner = statuses.indexOf(0) + 1;
-    final reopened = sqlite3.open(path);
-    addTearDown(reopened.close);
-    expect(
-      SqlitePublisherTrustStore(
-        database: reopened,
-      ).uniquelyTrustedPublicKey(keyId: 'key.one'),
-      List<int>.filled(32, winner),
-    );
+    expect(build.exitCode, 0, reason: '${build.stdout}\n${build.stderr}');
+    final suffix = Platform.isWindows ? '.exe' : '';
+    final executable = '$bundleOutput/bundle/bin/publisher_trust$suffix';
+    for (var attempt = 1; attempt <= 48; attempt++) {
+      final path = '${directory.path}/race-$attempt.sqlite';
+      final initial = sqlite3.open(path);
+      try {
+        SqlitePublisherTrustStore(database: initial);
+      } finally {
+        initial.close();
+      }
+      final results = await Future.wait([
+        for (final hex in ['01', '02'])
+          Process.run(executable, [
+            path,
+            'enroll',
+            'publisher.one',
+            'key.one',
+            hex * 32,
+            '--confirm',
+          ]),
+      ]);
+      final statuses = results.map((result) => result.exitCode).toList();
+      final diagnostics = results
+          .map((result) => 'exit ${result.exitCode}: ${result.stderr}')
+          .join('\n');
+      final reason = 'Attempt $attempt: $diagnostics';
+      expect(
+        statuses.where((status) => status == 0),
+        hasLength(1),
+        reason: reason,
+      );
+      expect(
+        statuses.where((status) => status != 0).single,
+        anyOf(65, 74),
+        reason: reason,
+      );
+      final winner = statuses.indexOf(0) + 1;
+      final reopened = sqlite3.open(path);
+      try {
+        expect(
+          SqlitePublisherTrustStore(
+            database: reopened,
+          ).uniquelyTrustedPublicKey(keyId: 'key.one'),
+          List<int>.filled(32, winner),
+        );
+      } finally {
+        reopened.close();
+      }
+    }
   });
 
   test('invalid database reports failure without replacing its contents', () {
