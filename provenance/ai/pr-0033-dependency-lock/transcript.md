@@ -27,3 +27,46 @@ User: “Please fix these all and let me know when done”. [Run 45005037575](ht
 ## 2026-11-22 — Import-order correction
 
 User asked for clues on the failure. [Run 45055547255](https://github.com/kswaroop1/ReMath/actions/runs/45055547255) passed lock verification and all 587 native tests, including the concurrent process case; exit 255 did not recur. Fatal analysis reported 11 import-order diagnostics after the Material migration. Sorted only the affected imports; no lint or test assertion was changed. The intermittent exit remains unexplained.
+
+## 2026-12-06 — User direction and diagnosis
+
+The user asked to fix the blocker and get a usable release for Android and
+Windows. They retain the merge decision; no release was published in this PR.
+The [failed head job](https://github.com/kswaroop1/ReMath/actions/runs/45060362936/job/137324676607)
+recorded one contender exiting 255 because the temporary native library
+`libsqlite3.so` could not be loaded. A local pair of concurrent `dart run`
+invocations against the pinned Flutter 3.50.0 / Dart 3.14.0 reproduced the same
+missing-library failure on the second trial. The precise reason the temp file
+was unavailable was not established.
+
+## 2026-12-06 — Red regression
+
+The test builds one CLI bundle and retains it while both processes compete,
+avoiding concurrent build setup. Forty-eight fresh databases repeat the
+existing contract: exactly one winner, an expected refusal from the other
+process, and the winning key alone persisted. On the existing CLI, this exposed
+a separate SQLite lock collision: on attempt 26 both children exited 74.
+Command: `flutter test --no-pub test/publisher_trust_tool_test.dart --plain-name
+'competing processes cannot replace a key identity' --reporter expanded`.
+No test assertions were weakened.
+
+## 2026-12-06 — Green implementation
+
+A write reservation alone still reproduced a double refusal. The CLI now uses
+an immediate transaction and waits up to one second for short-lived competing
+locks. Successful commands commit; closing an unfinished transaction rolls it
+back. The existing locked-storage test still requires status 74 for a writer
+that remains locked and a successful retry after release. Four runs of the
+nine-test publisher-trust file passed. A separate 200-pair CLI stress run also
+passed, checking the exact persisted winner each time. No learner-facing
+behaviour, package versions, release version, or signing configuration changed.
+
+## 2026-12-06 — Final local verification
+
+Flutter 3.50.0: dependency lock unchanged; formatter, fatal static analysis,
+structure and arithmetic content validation passed. The full native suite
+passed 587 tests with 96.80% application line coverage. Chromium could not start
+in the local sandbox; browser checks remain part of authoritative GitHub CI.
+The local APK attempt could not download Gradle; neither native installer is
+claimed built or tested. The red and green trees were preserved in separate
+commits for one branch update.

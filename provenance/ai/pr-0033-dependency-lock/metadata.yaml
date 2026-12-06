@@ -9,6 +9,8 @@ started_at: 2026-11-21T21:52:56Z
 finalized_at: null
 scope:
   - dependency lock reproducibility
+  - publisher-trust CLI concurrency and regression verification
 redactions: []
 ci_runs:
   - 43980039113
+  - 45060362936
