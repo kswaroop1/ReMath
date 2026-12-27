@@ -1,3 +1,5 @@
 # Reviewed prose-only false positive: wrong-key followed by revocation/ambiguity.
 # Exact historical finding only; no path, rule or commit-wide exclusion.
 681b70717fd1973816dac4fd923f874a71c65a5d:provenance/ai/pr-0028-operational-security/transcript.md:generic-api-key:536
+# Same reviewed prose in the PR #28 squash commit on main.
+2a18ab2e3c45fd3991a39360250467a160d7462f:provenance/ai/pr-0028-operational-security/transcript.md:generic-api-key:536

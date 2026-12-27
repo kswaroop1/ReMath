@@ -1,0 +1,20 @@
+schema_version: 1
+pull_request: 38
+title: Unblock release validation without weakening secret scanning
+human_owner: kswaroop1
+agents:
+  - product: OpenAI Codex
+    model: unknown
+started_at: 2026-12-10T17:03:38Z
+finalized_at: 2026-12-27T14:25:47Z
+scope:
+  - release validation
+  - exact historical prose finding
+  - full-history scan reproduction
+redactions:
+  - category: routine tool output
+    reason: Linked the original Actions logs and retained material commands and decisions.
+ci_runs:
+  - 48332553315
+  - 48435643676
+  - 52118686656
